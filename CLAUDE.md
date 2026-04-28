@@ -88,11 +88,34 @@ cells through `replaceAndRecalculate`, and resets column widths.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173 with HMR
-npm run check    # svelte-check (TS + Svelte)
-npm run build    # → dist/
-npm run preview  # serve dist/ locally to smoke-test
+npm run dev         # http://localhost:5173 with HMR
+npm run check       # svelte-check (TS + Svelte)
+npm run test        # vitest in headless chromium (~1s)
+npm run test:watch  # vitest watch mode
+npm run build       # → dist/
+npm run preview     # serve dist/ locally to smoke-test
 ```
+
+## Tests
+
+`npm test` runs vitest in headless chromium (Playwright provider) so
+the WASM engine, IndexedDB, and DOMParser all behave like production.
+Specs live next to the code in `__tests__/` directories. Each test
+starts from a clean slate via `src/test-setup.ts` (cells cleared,
+selection reset, IDB wiped, cached connection closed).
+
+| File | What it covers |
+|------|----------------|
+| `lib/__tests__/engine.test.ts` | Engine round-trips, coordinate helpers, ref shifting |
+| `lib/__tests__/clipboard.test.ts` | HTML/TSV serialise + parse, formula data-attr round-trip |
+| `lib/__tests__/sheetClipboard.test.ts` | Build → parse → apply pipeline, cut consumes mark, single-source-fill |
+| `lib/spreadsheet/__tests__/autofit.test.ts` | Pure helpers with stub canvas (deterministic, no font flake) |
+| `lib/stores/__tests__/persistence.test.ts` | Multi-workbook IDB hydrate, save round-trip, isolation |
+
+When a fix lands a behaviour change, write a test against the new
+contract before pushing. The suite is fast enough (~1s) that there's
+no excuse for skipping it; if it gets slow, prefer narrowing the
+specs over moving them out of the browser.
 
 `vite.config.ts` sets `base: "./"` so `dist/index.html` works under
 any S3 prefix or `file://` origin. Output is `dist/index.html` +

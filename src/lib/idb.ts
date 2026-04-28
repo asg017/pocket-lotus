@@ -28,6 +28,20 @@ function openDb(): Promise<IDBDatabase> {
   return dbPromise;
 }
 
+/** Close any open connection. Used by the test setup before
+ *  ``indexedDB.deleteDatabase`` so the delete doesn't hang on an
+ *  open connection. */
+export async function closeDb(): Promise<void> {
+  if (!dbPromise) return;
+  try {
+    const db = await dbPromise;
+    db.close();
+  } catch {
+    // already closed / never opened
+  }
+  dbPromise = null;
+}
+
 function tx<T>(
   store: string,
   mode: IDBTransactionMode,

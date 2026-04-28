@@ -40,7 +40,7 @@ import {
 import { markCellDirty, flushSave } from "./stores/persistence";
 import type { CellId, CellFormat } from "./spreadsheet/types";
 
-function buildClipboardPayload(): { html: string; text: string } | null {
+export function buildClipboardPayload(): { html: string; text: string } | null {
   if (get(editingCell) !== null) return null;
   const sel = get(selectedCells);
   if (sel.size === 0) return null;

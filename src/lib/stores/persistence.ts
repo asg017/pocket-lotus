@@ -75,6 +75,15 @@ function pickColor(existing: WorkbookMeta[]): string {
 // ── Public API ───────────────────────────────────────────────────
 
 export async function init(): Promise<void> {
+  // Drop in-memory state so a re-init (tests, or a hypothetical
+  // workbook-reset path in prod) starts clean — IDB is authoritative.
+  if (_saveTimer !== null) {
+    clearTimeout(_saveTimer);
+    _saveTimer = null;
+  }
+  _activeWorkbook = null;
+  _dirty = false;
+
   const all = await idb.listWorkbooks<StoredWorkbook>();
   if (all.length === 0) {
     const wb = newWorkbookRecord("Untitled");
@@ -109,6 +118,16 @@ export async function createWorkbook(name = "Untitled"): Promise<string> {
 }
 
 export async function deleteWorkbook(id: string): Promise<void> {
+  // If we're deleting the active workbook, drop the in-memory ref +
+  // dirty flag *before* the delete. Otherwise the subsequent
+  // ``openWorkbook`` triggers a ``flushSave`` that would re-put the
+  // just-deleted record.
+  const wasActive = _activeWorkbook?.id === id;
+  if (wasActive) {
+    if (_saveTimer !== null) { clearTimeout(_saveTimer); _saveTimer = null; }
+    _activeWorkbook = null;
+    _dirty = false;
+  }
   await idb.deleteWorkbook(id);
   const remaining = await idb.listWorkbooks<StoredWorkbook>();
   if (remaining.length === 0) {
@@ -117,7 +136,7 @@ export async function deleteWorkbook(id: string): Promise<void> {
     remaining.push(wb);
   }
   workbookList.set(toMetaList(remaining));
-  if (get(activeWorkbookId) === id) {
+  if (wasActive) {
     await openWorkbook(remaining[0].id);
   }
 }
