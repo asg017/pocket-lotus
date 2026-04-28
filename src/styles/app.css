@@ -1,0 +1,57 @@
+/* CSS variables — light theme by default with a dark-mode override. */
+:root {
+  color-scheme: light dark;
+
+  --sheet-bg: #ffffff;
+  --sheet-surface: #ffffff;
+  --sheet-side-bg: #f7f7f8;
+  --sheet-head-bg: #f0f1f2;
+  --sheet-head-text: #5f6368;
+  --sheet-text: #1f1f1f;
+  --sheet-text-secondary: #5f6368;
+  --sheet-border: #dadada;
+  --sheet-hover-bg: #f1f3f4;
+  --sheet-selected-bg: #e8f0fe;
+  --sheet-highlight-bg: rgba(26, 115, 232, 0.06);
+  --sheet-active-bg: #e8edf2;
+  --sheet-accent: #1a73e8;
+  --sheet-error: #d93025;
+
+  --sheet-font: ui-monospace, SFMono-Regular, "Menlo", monospace;
+  --sheet-font-size: 13px;
+  --sheet-row-height: 24px;
+  --sheet-row-head-width: 44px;
+  --sheet-cell-padding-x: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --sheet-bg: #0f0f10;
+    --sheet-surface: #161618;
+    --sheet-side-bg: #131315;
+    --sheet-head-bg: #1c1d1f;
+    --sheet-head-text: #b3b6ba;
+    --sheet-text: #e8eaed;
+    --sheet-text-secondary: #9aa0a6;
+    --sheet-border: #2a2c2f;
+    --sheet-hover-bg: #1f2024;
+    --sheet-selected-bg: #1a2940;
+    --sheet-highlight-bg: rgba(138, 180, 248, 0.07);
+    --sheet-active-bg: #23262b;
+    --sheet-accent: #8ab4f8;
+    --sheet-error: #f28b82;
+  }
+}
+
+html, body, #app {
+  margin: 0;
+  height: 100%;
+}
+body {
+  font-family: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  background: var(--sheet-bg);
+  color: var(--sheet-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
