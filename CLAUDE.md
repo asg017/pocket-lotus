@@ -1,0 +1,134 @@
+# pocket-lotus
+
+Single-user, offline, in-browser spreadsheet. Svelte 5 + TS + Vite,
+lotus-wasm formula engine vendored from
+`~/projects/liblotus/crates/lotus-wasm/pkg`, IndexedDB persistence.
+Builds to a static `dist/` for upload to S3 (or any static host).
+
+No backend, no collaboration, no SSE, no auth. One `<input>` per
+session is the entire data flow.
+
+## Architecture
+
+```
+src/
+├── main.ts, App.svelte, styles/app.css
+├── lib/
+│   ├── engine.ts           # WasmSheet wrapper (set_cells, get_all_typed, ref shifting…)
+│   ├── idb.ts              # ~30-line IndexedDB helper (workbooks store + meta store)
+│   ├── clipboard.ts        # HTML/TSV serialise + parse
+│   ├── sheetClipboard.ts   # document-level Cmd+C/X/V pipeline
+│   ├── formatCommands.ts   # toolbar/keymap → applyFormat / toggleFormatFlag / clearAllFormat
+│   ├── actions/anchorTo.ts # popover positioner (autocomplete + signature help)
+│   ├── components/
+│   │   ├── Cell.svelte             # one cell — edit mode, formula colour, autocomplete, signature help
+│   │   ├── Grid.svelte             # row/col headers, column resize, dbl-click auto-fit
+│   │   ├── FormulaBar.svelte
+│   │   ├── Toolbar.svelte          # bold/italic/underline/strike/colour/h-align/clear/undo/redo
+│   │   ├── WorkbookSidebar.svelte  # multi-workbook list, new/rename/delete
+│   │   └── SignatureHelpPopup.svelte
+│   ├── spreadsheet/
+│   │   ├── types.ts              # CellData, CellFormat, CellId, CellValue
+│   │   ├── formatter.ts          # value → display string
+│   │   ├── keymap.ts             # cell nav-mode binding registry + dispatcher
+│   │   ├── formula-edit.ts       # autocomplete/signature-help/pointing state machine
+│   │   ├── formula-helpers.ts    # ref colouring, function catalog, getCallAtCursor
+│   │   └── autofit.ts            # measureColumnAutoFit (canvas-based)
+│   └── stores/
+│       ├── spreadsheet.ts        # cells facade, selection, navigation, undo/redo
+│       ├── columnWidths.ts       # COLUMNS, ROWS, per-col widths
+│       ├── clipboard.ts          # clipboardRange/Mode + dashed-edge bounds
+│       └── persistence.ts        # multi-workbook IDB + debounced auto-save
+└── vendor/lotus-wasm/            # cp'd verbatim from liblotus pkg/
+```
+
+The grid is a fixed 26 cols × 100 rows. No virtualization — small
+enough that the simple per-cell render path stays fast.
+
+## Engine integration
+
+`src/lib/engine.ts` is the *only* file that imports from
+`vendor/lotus-wasm`. Everything else goes through that wrapper —
+`setAndRecalculate`, `loadIntoEngine`, `parseRange`,
+`shiftFormulaRefs`, `complete`, `signatureHelp`, etc.
+
+To refresh the engine after a liblotus rebuild:
+
+```
+cp ~/projects/liblotus/crates/lotus-wasm/pkg/* vendor/lotus-wasm/
+```
+
+Vite consumes the bundler-target `pkg/` directly via
+`vite-plugin-wasm` + `vite-plugin-top-level-await`. No build step on
+the WASM side.
+
+**Never edit `vendor/lotus-wasm/`** — it's a cache, not source. A
+liblotus change drops in via the cp above.
+
+## Storage
+
+IndexedDB `pocket-lotus`, two object stores:
+
+| Store | Key | Value |
+|-------|-----|-------|
+| `workbooks` | `id` (keyPath) | `StoredWorkbook { id, name, color, cells, columnWidths, schemaVersion, updatedAt }` |
+| `meta` | `"lastOpenedWorkbookId"` | string |
+
+Save model: every edit calls `markCellDirty(id)` (in
+`stores/persistence.ts`), which schedules a 300 ms debounced
+`idb.put` of the whole active workbook. `flushSave()` forces it
+sooner; `beforeunload` does best-effort flush. `markWorkbookDirty()`
+covers non-cell changes (column widths). Schema version is `1`.
+
+Hydrate on load: `init()` reads `lastOpenedWorkbookId`, opens that
+workbook (or the first available, or creates an "Untitled"), pushes
+cells through `replaceAndRecalculate`, and resets column widths.
+
+## Build / dev
+
+```bash
+npm install
+npm run dev      # http://localhost:5173 with HMR
+npm run check    # svelte-check (TS + Svelte)
+npm run build    # → dist/
+npm run preview  # serve dist/ locally to smoke-test
+```
+
+`vite.config.ts` sets `base: "./"` so `dist/index.html` works under
+any S3 prefix or `file://` origin. Output is `dist/index.html` +
+`dist/assets/{*.js, *.css, *.wasm}`.
+
+Deploy:
+
+```bash
+aws s3 sync dist/ s3://your-bucket/ --delete
+```
+
+## Conventions
+
+- **Engine owns formula grammar.** Don't `.match(/^[A-Z]+\d+$/)` on a
+  cell ref or split a range on `:` — call `parseRange`,
+  `parseCellIdRaw`, `extractRefs`, `shiftFormulaRefs`. The engine is
+  authoritative; a regex is a second grammar that drifts. (Datasette-sheets
+  carries a `TODO-liblotus-*.md` queue — pocket-lotus inherits the same
+  rule.)
+- **Lifted code keeps its shape.** Most of `Cell.svelte`,
+  `formula-edit.ts`, `formula-helpers.ts`, `keymap.ts`, `clipboard.ts`,
+  `autofit.ts` is a slimmed copy from `~/work/simonw/datasette-sheets`.
+  When fixing a bug, check the upstream first — it may already be
+  fixed there.
+- **Format scope is small on purpose.** `CellFormat` carries
+  `bold/italic/underline/strikethrough/textColor/fillColor/hAlign`,
+  full stop. Number formats, dates, borders, dropdowns, checkboxes,
+  wrap, vertical align — all dropped from the lift. Add carefully.
+- **No virtualization.** The grid is 2 600 cells; a per-cell `$cells`
+  subscription is cheap. Datasette-sheets's per-cell-signal trickery
+  is intentionally not lifted.
+
+## Out of scope (don't add without asking)
+
+- Multi-sheet tabs within one workbook (we have multi-workbook instead)
+- Row/column insert/delete (the grid is fixed-size)
+- Server sync / collaboration / presence
+- SQL via `=SQL(…)` host-pin path
+- Named ranges, dropdowns, checkboxes, borders, number formats
