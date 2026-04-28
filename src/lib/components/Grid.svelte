@@ -6,9 +6,16 @@
     setColumnWidth,
   } from "../stores/columnWidths";
   import { markWorkbookDirty } from "../stores/persistence";
+  import { cellsWritable } from "../stores/spreadsheet";
+  import {
+    measureColumnAutoFit,
+    readAutoFitStyles,
+  } from "../spreadsheet/autofit";
+  import { formatValue } from "../spreadsheet/formatter";
   import Cell from "./Cell.svelte";
   import type { CellId } from "../spreadsheet/types";
 
+  let gridContainer = $state<HTMLDivElement | null>(null);
   let resizing = $state<{ col: string; startX: number; startWidth: number } | null>(null);
 
   function handleResizeStart(e: MouseEvent, col: string) {
@@ -34,9 +41,29 @@
     document.body.style.cursor = "";
     markWorkbookDirty();
   }
+
+  // Double-click the column-resize handle to size the column to fit
+  // its widest visible value (or the header label, whichever is wider).
+  // Padding + font + base size are read off the live grid container's
+  // CSS variables so a theme swap genuinely affects the result.
+  function handleResizeDblClick(e: MouseEvent, col: string) {
+    e.preventDefault();
+    e.stopPropagation();
+    const styles = readAutoFitStyles(gridContainer);
+    const cellMap = $cellsWritable;
+    const width = measureColumnAutoFit(col, {
+      rows: ROWS,
+      getCell: (id) => cellMap.get(id as CellId),
+      formatValue: (cell) =>
+        cell.error ?? formatValue(cell.computedValue, cell.format),
+      styles,
+    });
+    setColumnWidth(col, Math.ceil(width));
+    markWorkbookDirty();
+  }
 </script>
 
-<div class="grid" role="grid">
+<div class="grid" role="grid" bind:this={gridContainer}>
   <div class="header-row">
     <div class="corner"></div>
     {#each COLUMNS as col (col)}
@@ -46,7 +73,9 @@
           type="button"
           class="col-resize"
           onmousedown={(e) => handleResizeStart(e, col)}
-          aria-label="Resize column {col}"
+          ondblclick={(e) => handleResizeDblClick(e, col)}
+          aria-label="Resize column {col} (double-click to fit)"
+          title="Drag to resize, double-click to fit"
         ></button>
       </div>
     {/each}
