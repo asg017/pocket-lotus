@@ -5,6 +5,10 @@
     activeWorkbookId,
     workbookList,
   } from "./lib/stores/persistence";
+  import { handleCopy, handleCut, handlePaste } from "./lib/sheetClipboard";
+  import { clearClipboardMark } from "./lib/stores/clipboard";
+  import { editingCell } from "./lib/stores/spreadsheet";
+  import { get } from "svelte/store";
   import WorkbookSidebar from "./lib/components/WorkbookSidebar.svelte";
   import Toolbar from "./lib/components/Toolbar.svelte";
   import FormulaBar from "./lib/components/FormulaBar.svelte";
@@ -21,6 +25,30 @@
       bootError = e instanceof Error ? e.message : String(e);
     }
   });
+
+  // Document-level clipboard wiring. The handlers themselves guard
+  // against firing while an <input> is focused, so workbook rename
+  // and formula-bar edits keep their native paste behavior.
+  $effect(() => {
+    if (!ready) return;
+    document.addEventListener("copy", handleCopy);
+    document.addEventListener("cut", handleCut);
+    document.addEventListener("paste", handlePaste);
+    document.addEventListener("keydown", handleEscape);
+    return () => {
+      document.removeEventListener("copy", handleCopy);
+      document.removeEventListener("cut", handleCut);
+      document.removeEventListener("paste", handlePaste);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  });
+
+  // Esc clears the dashed clipboard marker (matches Google Sheets).
+  function handleEscape(e: KeyboardEvent) {
+    if (e.key !== "Escape") return;
+    if (get(editingCell) !== null) return;
+    clearClipboardMark();
+  }
 
   let activeWb = $derived(
     $workbookList.find((w) => w.id === $activeWorkbookId) ?? null,
