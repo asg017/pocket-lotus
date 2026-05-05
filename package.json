@@ -24,5 +24,8 @@
     "vite-plugin-top-level-await": "^1.6.0",
     "vite-plugin-wasm": "^3.6.0",
     "vitest": "^4.1.5"
+  },
+  "dependencies": {
+    "lotus-wasm": "https://github.com/asg017/liblotus/releases/download/0.0.1-alpha.2/liblotus-wasm-0.0.1-alpha.2.tar.gz"
   }
 }

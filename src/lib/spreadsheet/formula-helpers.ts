@@ -3,7 +3,7 @@
  * help, ref colouring. Lifted (with light edits) from datasette-sheets;
  * SQL/named-range catalog entries dropped, engine import path updated.
  */
-import { WasmSheet } from "../../../vendor/lotus-wasm/lotus_wasm.js";
+import { WasmSheet } from "lotus-wasm";
 import { indexToCol, parseCellIdRaw, parseRange, spillAt } from "../engine";
 
 export function canInsertCellRef(text: string, cursorPos: number): boolean {

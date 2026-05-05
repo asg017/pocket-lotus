@@ -1,9 +1,10 @@
 # pocket-lotus
 
 Single-user, offline, in-browser spreadsheet. Svelte 5 + TS + Vite,
-lotus-wasm formula engine vendored from
-`~/projects/liblotus/crates/lotus-wasm/pkg`, IndexedDB persistence.
-Builds to a static `dist/` for upload to S3 (or any static host).
+lotus-wasm formula engine pulled as an npm dependency from the
+[liblotus GitHub release](https://github.com/asg017/liblotus/releases),
+IndexedDB persistence. Builds to a static `dist/` for upload to S3
+(or any static host).
 
 No backend, no collaboration, no SSE, no auth. One `<input>` per
 session is the entire data flow.
@@ -39,31 +40,38 @@ src/
 │       ├── columnWidths.ts       # COLUMNS, ROWS, per-col widths
 │       ├── clipboard.ts          # clipboardRange/Mode + dashed-edge bounds
 │       └── persistence.ts        # multi-workbook IDB + debounced auto-save
-└── vendor/lotus-wasm/            # cp'd verbatim from liblotus pkg/
 ```
+
+The `lotus-wasm` package itself comes from npm (pinned to a release
+tarball URL in `package.json`) — `node_modules/lotus-wasm/` after
+`npm install`.
 
 The grid is a fixed 26 cols × 100 rows. No virtualization — small
 enough that the simple per-cell render path stays fast.
 
 ## Engine integration
 
-`src/lib/engine.ts` is the *only* file that imports from
-`vendor/lotus-wasm`. Everything else goes through that wrapper —
+`src/lib/engine.ts` is the *only* file that imports `WasmSheet` from
+the `lotus-wasm` package (one extra import lives in
+`src/lib/spreadsheet/formula-helpers.ts` for `formula_tokens`).
+Everything else goes through the engine wrapper —
 `setAndRecalculate`, `loadIntoEngine`, `parseRange`,
 `shiftFormulaRefs`, `complete`, `signatureHelp`, etc.
 
-To refresh the engine after a liblotus rebuild:
+The dependency in `package.json`:
 
-```
-cp ~/projects/liblotus/crates/lotus-wasm/pkg/* vendor/lotus-wasm/
+```json
+"lotus-wasm": "https://github.com/asg017/liblotus/releases/download/<tag>/liblotus-wasm-<version>.tar.gz"
 ```
 
-Vite consumes the bundler-target `pkg/` directly via
+To bump the engine, change the URL to a newer release tag, run
+`npm install`, then re-run `npm run check && npm test` — the
+TypeScript surface in the new tarball's `lotus_wasm.d.ts` is what
+catches API drift.
+
+Vite consumes the bundler-target package directly via
 `vite-plugin-wasm` + `vite-plugin-top-level-await`. No build step on
 the WASM side.
-
-**Never edit `vendor/lotus-wasm/`** — it's a cache, not source. A
-liblotus change drops in via the cp above.
 
 ## Storage
 

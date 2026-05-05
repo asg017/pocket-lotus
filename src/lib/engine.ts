@@ -3,7 +3,7 @@
  * Single-engine, no host pins, no named ranges — see datasette-sheets'
  * engine.ts for the larger surface this is trimmed from.
  */
-import { WasmSheet } from "../../vendor/lotus-wasm/lotus_wasm.js";
+import { WasmSheet } from "lotus-wasm";
 import type { CellValue } from "./spreadsheet/types";
 
 let sheet: WasmSheet | null = null;
@@ -166,7 +166,7 @@ export function signatureHelp(
   cursor: number,
 ): { function: FunctionInfo; active_param: number } | null {
   try {
-    return JSON.parse(WasmSheet.signature_help(formula, cursor)) as {
+    return JSON.parse(getEngine().signature_help(formula, cursor)) as {
       function: FunctionInfo;
       active_param: number;
     } | null;

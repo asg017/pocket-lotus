@@ -11,5 +11,5 @@
     "moduleDetection": "force",
     "verbatimModuleSyntax": true
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "vendor/lotus-wasm/lotus_wasm.d.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte"]
 }
